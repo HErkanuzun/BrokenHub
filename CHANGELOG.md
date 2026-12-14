@@ -2,7 +2,7 @@
 
 All notable changes to Broken Hub. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [1.3] - Unreleased
+## [1.3] - 2026-12-14
 
 ### Added
 - Broken Opener: opens ISO, BIN, MDF, NRG, RAR, 7z and other downloads, and finds the setup inside. It is still in beta, so it shows up with "Preview versions" turned on.
