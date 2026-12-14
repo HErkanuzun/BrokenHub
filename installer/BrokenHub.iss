@@ -1,7 +1,7 @@
 ﻿; Broken Hub - kurulum paketi (Inno Setup 6)
 ; Derleme: paketle.bat  (ya da: ISCC.exe /DAppVersion=1.0 installer\BrokenHub.iss, önce build.bat)
 ;
-; - Program normal kullanıcı olarak çalışır; kurulum Program Files'a yapıldığı için kurulum paketi yönetici izni ister.
+; - Yalnızca bu kullanıcı için kurulur (%LocalAppData%\Programs); yönetici izni istemez.
 ; - Program kuruluysa aynı yere üzerine kurar (güncelleme); çalışan kopya önce düzgünce kapatılır.
 ; - Windows "Uygulamalar" listesinde sürümüyle görünür. Kaldırırken ayarların da silinip silinmeyeceği sorulur.
 
@@ -69,12 +69,19 @@ Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopico
 
 [Run]
 Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent runasoriginaluser
+; Hub kendini güncellerken (/RESTARTHUB=1): sessiz kurulum bitince yeni sürüm açılır
+Filename: "{app}\{#AppExe}"; Flags: nowait; Check: RestartHub
 
 [UninstallRun]
 ; Açık kopya varsa önce düzgünce kapatılır
 Filename: "{app}\{#AppExe}"; Parameters: "--exit"; Flags: waituntilterminated runhidden; RunOnceId: "CloseApp"
 
 [Code]
+function RestartHub: Boolean;
+begin
+  Result := ExpandConstant('{param:RESTARTHUB|0}') = '1';
+end;
+
 // Dosyalar değiştirilmeden önce çalışan kopya düzgünce kapatılır:
 // yeni exe geçici klasörden "--exit" ile çalıştırılır.
 function PrepareToInstall(var NeedsRestart: Boolean): String;

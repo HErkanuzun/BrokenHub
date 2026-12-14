@@ -23,6 +23,7 @@ namespace BrokenHub
         public bool ExitRequested;
 
         readonly List<Tool> tools = Catalog.All();
+        readonly Tool self = Catalog.Self();
         readonly List<ToolCard> cards = new List<ToolCard>();
         volatile bool refreshing;
         DateTime lastRefresh = DateTime.MinValue;
@@ -237,7 +238,9 @@ namespace BrokenHub
             secTools.Font = new Font(Font.FontFamily, 8f, FontStyle.Bold);
 
             cards.Clear();
-            foreach (var t in tools)
+            var listed = new List<Tool>(tools);
+            listed.Insert(0, self);
+            foreach (var t in listed)
             {
                 var c = Add(new ToolCard(t, Font));
                 var tt = t;
@@ -318,6 +321,8 @@ namespace BrokenHub
             y += P(24);
             foreach (var c in cards)
             {
+                c.Visible = !c.Tool.IsHub || ShowSelf;
+                if (!c.Visible) continue;
                 c.SetBounds(x, y, w, c.Measure(w));
                 c.DoLayout();
                 y = c.Bottom + P(12);
@@ -351,16 +356,18 @@ namespace BrokenHub
                 info.Kind = updates > 0 || errors > 0 ? StatusKind.Warn : StatusKind.Idle;
             }
             foreach (var t in tools) if (t.Busy) { s = t.Name + ": " + t.BusyText; info.Kind = StatusKind.Active; }
-            if (info.Text != s) { info.Text = s; DoLayout(); }
+            if (self.Busy) { s = self.Name + ": " + self.BusyText; info.Kind = StatusKind.Active; }
+            bool moved = cards.Count > 0 && cards[0].Visible != ShowSelf;
+            if (info.Text != s || moved) { info.Text = s; DoLayout(); }
             info.Invalidate();
 
-            btnRefresh.Enabled = !refreshing && !AnyBusy;
+            btnRefresh.Enabled = !refreshing && !AnyBusy && !self.Busy;
             tglPreviews.Enabled = !refreshing && !AnyBusy;
             bool showAll = updates > 1;
             if (btnUpdateAll.Visible != showAll) btnUpdateAll.Visible = showAll;
             btnUpdateAll.Text = string.Format(L.T("Hepsini güncelle ({0})", "Update all ({0})"), updates);
             btnUpdateAll.Enabled = !AnyBusy && !refreshing;
-            foreach (var c in cards) { c.Lock = refreshing || AnyBusy; c.Sync(); }
+            foreach (var c in cards) { c.Lock = refreshing || AnyBusy || self.Busy; c.Sync(); }
         }
 
         void OnTick()
@@ -368,6 +375,7 @@ namespace BrokenHub
             double p = -1;
             bool busy = false;
             foreach (var t in tools) if (t.Busy) { busy = true; p = t.Progress; }
+            if (self.Busy) { busy = true; p = self.Progress; }
             if (busy)
             {
                 WinShell.Progress(Handle, Math.Max(0, p), p < 0 ? WinShell.Indeterminate : WinShell.Normal);
@@ -379,13 +387,16 @@ namespace BrokenHub
         // ------------------------------------------------------------------ İşler
         void RefreshAll()
         {
-            if (refreshing || AnyBusy) return;
+            if (refreshing || AnyBusy || self.Busy) return;
             refreshing = true;
             UpdateUi();
             bool previews = cfg.Previews;
             var t0 = new Thread(delegate ()
             {
-                Parallel.ForEach(tools, t =>
+                Catalog.CleanTemp();
+                var all = new List<Tool>(tools);
+                all.Add(self);
+                Parallel.ForEach(all, t =>
                 {
                     Catalog.ReadInstalled(t);
                     Catalog.FetchLatest(t, previews);
@@ -403,8 +414,49 @@ namespace BrokenHub
 
         void MainAction(Tool t)
         {
-            if (t.Installed == null || t.HasUpdate) Install(t, null);
+            if (t.IsHub) UpdateSelf();
+            else if (t.Installed == null || t.HasUpdate) Install(t, null);
             else Open(t);
+        }
+
+        bool ShowSelf { get { return self.HasUpdate || self.Busy; } }
+
+        // Hub'ın kendisi: paketi indirir, doğrular, kurulumu başlatır. Kurulum Hub'ı kapatıp yeni sürümle yeniden açar.
+        void UpdateSelf()
+        {
+            if (self.Portable || self.SetupUrl == null) { Browse(self.PageUrl ?? self.Repo + "/releases"); return; }
+            if (AnyBusy) return;
+            self.Busy = true;
+            self.Progress = 0;
+            self.LastMessage = "";
+            self.BusyText = L.T("İndiriliyor…", "Downloading…");
+            UpdateUi();
+            var th = new Thread(delegate ()
+            {
+                string msg;
+                try
+                {
+                    bool sumsMissing;
+                    string file = Catalog.Download(self, delegate (double f) { self.Progress = f; self.BusyText = L.T("İndiriliyor… ", "Downloading… ") + (int)(f * 100) + "%"; }, out sumsMissing);
+                    if (sumsMissing) throw new Exception(L.T("Bu sürümle SHA256SUMS.txt gelmemiş, indirilen dosya doğrulanamadı.", "This release has no SHA256SUMS.txt, so the download couldn't be verified."));
+                    self.Progress = -1;
+                    self.BusyText = L.T("Kuruluyor; Broken Hub kapanıp yeni sürümle açılacak…", "Installing; Broken Hub will close and reopen as the new version…");
+                    Catalog.RunSelfSetup(file);
+                    msg = L.T("Güncelleme tamamlanamadı, yeniden dene.", "The update didn't finish; try again.");
+                }
+                catch (Exception ex) { msg = ex.Message; }
+                Ui(delegate
+                {
+                    self.Busy = false;
+                    self.Progress = -1;
+                    self.LastMessage = msg;
+                    self.LastFailed = true;
+                    WinShell.Progress(Handle, 0, WinShell.Error);
+                    UpdateUi();
+                });
+            });
+            th.IsBackground = true;
+            th.Start();
         }
 
         void Install(Tool t, Action done)
@@ -608,6 +660,7 @@ namespace BrokenHub
             else { Main.Text = L.T("Aç", "Open"); Main.Visible = true; }
             Open.Visible = installed && t.HasUpdate;
             Remove.Visible = installed && !string.IsNullOrEmpty(t.Uninstall);
+            if (t.IsHub) { Open.Visible = Remove.Visible = false; if (t.Portable) Main.Text = L.T("İndir", "Download") + " → " + t.Latest; }
             Main.Enabled = Open.Enabled = Remove.Enabled = !Lock;
             if (installed && !t.HasUpdate) Main.Enabled = !t.Busy && t.ExePath != null;
             Open.Enabled = Open.Enabled && t.ExePath != null;

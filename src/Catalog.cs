@@ -15,7 +15,8 @@ namespace BrokenHub
     class Tool
     {
         public string Key, Name, Repo, Exe, AppId, DescTr, DescEn;
-        public bool NeedsAdmin;
+        public bool NeedsAdmin, IsHub;
+        public bool Portable;             // sadece Hub: kurulu değil, klasöründen çalışıyor
 
         // Bu bilgisayarda
         public string Installed;          // kurulu sürüm, kurulu değilse null
@@ -74,6 +75,16 @@ namespace BrokenHub
             return l;
         }
 
+        /// <summary>Broken Hub'ın kendisi: yeni sürümü çıkınca listenin başında görünür (yeni araçlar Hub'ın yeni sürümüyle gelir).</summary>
+        public static Tool Self()
+        {
+            var t = Make("hub", AppInfo.Name, "BrokenHub", "{AB4E0799-CAAE-465C-BCED-14F73AACA452}", false,
+                "Bu pencerenin yeni sürümü hazır. Aileye eklenen araçlar Hub'ın yeni sürümüyle listeye gelir.",
+                "A new version of this window is ready. Tools added to the family appear here with the new version.");
+            t.IsHub = true;
+            return t;
+        }
+
         static Tool Make(string key, string name, string repo, string appId, bool admin, string tr, string en)
         {
             var t = new Tool();
@@ -85,6 +96,15 @@ namespace BrokenHub
         // ------------------------------------------------------------------ Bu bilgisayar
         // Inno Setup kurulumları "Uygulamalar" kaydına {AppId}_is1 adıyla yazılır (yönetici kurulumu HKLM, kullanıcı kurulumu HKCU)
         public static void ReadInstalled(Tool t)
+        {
+            if (!t.IsHub) { ReadEntry(t); return; }
+            ReadEntry(t);
+            string here = Path.GetDirectoryName(System.Windows.Forms.Application.ExecutablePath);
+            t.Portable = t.InstallDir == null || !here.Equals(t.InstallDir, StringComparison.OrdinalIgnoreCase);
+            t.Installed = AppInfo.Version;      // çalışan kopyanın sürümü
+        }
+
+        static void ReadEntry(Tool t)
         {
             t.Installed = null; t.InstallDir = null; t.Uninstall = null;
             foreach (var hive in new[] { RegistryHive.CurrentUser, RegistryHive.LocalMachine })
@@ -289,6 +309,21 @@ namespace BrokenHub
             {
                 try { File.Delete(path); } catch { }
             }
+        }
+
+        // Hub'ın kendi kurulumu: Hub'ı "--exit" ile kapatır, dosyaları değiştirir, yeni sürümü açar (installer\BrokenHub.iss, RESTARTHUB).
+        // Buraya yalnızca kurulum Hub'ı kapatmadan biterse dönülür.
+        public static bool RunSelfSetup(string path)
+        {
+            var psi = new ProcessStartInfo(path, "/SILENT /SUPPRESSMSGBOXES /NORESTART /SP- /RESTARTHUB=1");
+            psi.UseShellExecute = true;
+            using (var p = Process.Start(psi)) { p.WaitForExit(); return p.ExitCode == 0; }
+        }
+
+        /// <summary>Önceki güncellemeden kalan kurulum paketlerini siler.</summary>
+        public static void CleanTemp()
+        {
+            try { if (Directory.Exists(TempFolder)) foreach (var f in Directory.GetFiles(TempFolder, "Broken*-Setup.exe")) try { File.Delete(f); } catch { } } catch { }
         }
 
         // Aracın kendi kaldırma aracını açar (verilerin silinip silinmeyeceğini o sorar)

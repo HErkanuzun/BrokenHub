@@ -39,8 +39,9 @@ Kurulum istemiyorsan `Portable.zip`'i aç, içindeki exe'yi çalıştır.
 | **Son sürüm** | GitHub sürümlerinden okunur. **Önizleme sürümleri** açıksa önizlemeler de hesaba katılır. |
 | **Kur / Güncelle** | Kurulum paketi `%Temp%\BrokenHub`'a indirilir, SHA-256 özeti sürümle gelen `SHA256SUMS.txt` ile karşılaştırılır; uyuşmazsa dosya silinir ve hiçbir şey kurulmaz. Uyuşursa kurulum sessiz çalışır, bitince paket silinir. Araç açıksa kurulum onu düzgünce kapatır. |
 | **Hepsini güncelle** | Birden fazla güncelleme varsa hepsini sırayla kurar. |
+| **Hub'ın kendi sürümü** | Yeni sürümü çıkınca listenin başında görünür; tek tıkla aynı doğrulamayla güncellenir ve kendini yeniden açar. Aileye eklenen araçlar Hub'ın yeni sürümüyle listeye gelir. |
 | **Kaldır** | Aracın kendi kaldırma aracını açar; verilerin silinip silinmeyeceğini o sorar. |
-| **Yönetici izni** | Broken Hub istemez. Broken Disk Resizer, Broken Space Finder ve Broken Opener'ın kurulumu ister; Windows sorar. |
+| **Yönetici izni** | Broken Hub istemez. Broken Disk Resizer, Broken Space Finder ve Broken Microphone'un kurulumu ister; Windows sorar. |
 
 Ayarlar `%AppData%\BrokenHub` klasöründe tutulur. **F5** yeniler.
 
@@ -64,7 +65,7 @@ Yeni bir araç eklemek için `src\Catalog.cs`'teki listeye bir satır ve `src\to
 
 **Install:** download `BrokenHub-1.3-Setup.exe` from the [latest release](https://github.com/HErkanuzun/BrokenHub/releases/latest) (or use the portable ZIP). It doesn't need administrator rights.
 
-**How it works:** the installed version comes from each tool's Windows "Apps" entry; the latest version from its GitHub releases (turn on *Preview versions* to include previews). *Install/Update* downloads the setup to `%Temp%\BrokenHub`, checks its SHA-256 against the release's `SHA256SUMS.txt` (a mismatch deletes the file and installs nothing), runs it silently and deletes it afterwards. *Update all* installs every available update in turn. *Uninstall* runs the tool's own uninstaller. Windows asks for administrator rights only for the tools whose setup needs them.
+**How it works:** the installed version comes from each tool's Windows "Apps" entry; the latest version from its GitHub releases (turn on *Preview versions* to include previews). *Install/Update* downloads the setup to `%Temp%\BrokenHub`, checks its SHA-256 against the release's `SHA256SUMS.txt` (a mismatch deletes the file and installs nothing), runs it silently and deletes it afterwards. *Update all* installs every available update in turn. When Broken Hub itself has a new version it appears at the top of the list, updates the same way and reopens. *Uninstall* runs the tool's own uninstaller. Windows asks for administrator rights only for the tools whose setup needs them.
 
 **The Broken family:** [Broken Screen Resizer](https://github.com/HErkanuzun/BrokenScreenResizer) · [Broken Disk Resizer](https://github.com/HErkanuzun/BrokenDiskResizer) · [Broken Space Finder](https://github.com/HErkanuzun/BrokenSpaceFinder) · [Broken Microphone](https://github.com/HErkanuzun/BrokenMicrophone) · [Broken Opener](https://github.com/HErkanuzun/BrokenOpener) · **Broken Hub**.
 

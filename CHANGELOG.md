@@ -6,6 +6,7 @@ All notable changes to Broken Hub. The format follows [Keep a Changelog](https:/
 
 ### Added
 - Broken Opener: opens ISO, BIN, MDF, NRG, RAR, 7z and other downloads, and finds the setup inside. It is still in beta, so it shows up with "Preview versions" turned on.
+- **Broken Hub updates itself**: when a new version is out it appears at the top of the list; one click downloads, verifies and installs it, then reopens the Hub. New tools arrive with a new Hub version, so you no longer miss them.
 - Tools that only have a preview release say so instead of "No release on GitHub yet".
 
 ### Fixed
