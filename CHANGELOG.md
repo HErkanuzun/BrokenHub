@@ -2,6 +2,14 @@
 
 All notable changes to Broken Hub. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.3] - Unreleased
+
+### Added
+- Broken Opener: opens ISO, BIN, MDF, NRG, RAR, 7z and other downloads, and finds the setup inside.
+
+### Fixed
+- The window got 31 pixels taller every time it was minimized or maximized and restored.
+
 ## [1.2] - 2026-11-06
 
 ### Changed

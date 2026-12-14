@@ -12,6 +12,7 @@ namespace BrokenHub
         readonly TitleBar titleBar = new TitleBar();
         readonly AppHeader header = new AppHeader();
         protected override void WndProc(ref Message m) { if (!Frame.Handle(this, ref m, titleBar.Height + header.Height)) base.WndProc(ref m); }
+        protected override void SetBoundsCore(int x, int y, int w, int h, BoundsSpecified s) { base.SetBoundsCore(x, y, w, Frame.FixHeight(this, w, h), s); }
         public void PaintSurface(Graphics g, Rectangle r) { Glass.Backdrop(g, ClientSize, Point.Empty, r); }
         protected override void OnPaintBackground(PaintEventArgs e) { PaintSurface(e.Graphics, e.ClipRectangle); }
         protected override void OnResize(EventArgs e) { base.OnResize(e); Invalidate(true); }

@@ -68,6 +68,9 @@ namespace BrokenHub
             l.Add(Make("mic", "Broken Microphone", "BrokenMicrophone", "{D6B999DB-A641-4367-B9DC-C99509B6AC90}", true,
                 "Telefonunu, tabletini ya da onlara bağlı kablosuz kulaklığı Wi-Fi üzerinden bilgisayarın mikrofonu yapar. Telefona uygulama gerekmez.",
                 "Turns your phone, tablet or the wireless headset connected to them into the computer's microphone over Wi-Fi. No app needed on the phone."));
+            l.Add(Make("opener", "Broken Opener", "BrokenOpener", "{31D8485C-7BE4-4E87-AC55-E305056BF9F8}", false,
+                "İndirip açamadığın dosyaları açar: ISO, BIN, MDF ve NRG'yi sanal sürücüye takar, RAR ve 7z'yi çıkarır, içindeki kurulumu bulur.",
+                "Opens the downloads Windows can't: mounts ISO, BIN, MDF and NRG as a virtual drive, extracts RAR and 7z, and finds the setup inside."));
             return l;
         }
 

@@ -29,6 +29,21 @@ namespace BrokenHub
             SetWindowPos(f.Handle, IntPtr.Zero, 0, 0, 0, 0, 0x0027);   // NOSIZE | NOMOVE | NOZORDER | FRAMECHANGED
         }
 
+        [DllImport("user32.dll")] static extern int GetSystemMetrics(int i);
+        [DllImport("user32.dll")] static extern bool IsZoomed(IntPtr h);
+
+        /// <summary>
+        /// WinForms, küçültülen ya da büyütülen pencereyi geri getirirken boyu "iç alan + başlık çubuğu" diye hesaplar;
+        /// bizde başlık çubuğu olmadığı için pencere her seferinde o kadar uzardı. Formun SetBoundsCore'undan çağrılır.
+        /// </summary>
+        public static int FixHeight(Form f, int width, int height)
+        {
+            if (!f.Visible || !f.IsHandleCreated) return height;
+            int extra = GetSystemMetrics(4) + GetSystemMetrics(33) + GetSystemMetrics(92);      // CYCAPTION + CYFRAME + PADDEDBORDER
+            var r = f.RestoreBounds;
+            return width == r.Width && height == r.Height + extra ? r.Height : height;
+        }
+
         /// <summary>Formun WndProc'undan çağrılır. İşlediyse true.</summary>
         public static bool Handle(Form f, ref Message m, int captionH)
         {
@@ -38,8 +53,8 @@ namespace BrokenHub
                 int top = p.r0.T, left = p.r0.L;
                 DefWindowProc(m.HWnd, m.Msg, m.WParam, m.LParam);   // yan ve alt kenarları Windows hesaplasın
                 p = (NCCALCSIZE_PARAMS)Marshal.PtrToStructure(m.LParam, typeof(NCCALCSIZE_PARAMS));
-                // büyütülmüş pencere ekranın dışına taşar: üstten de yan kenar kadar içeri al
-                p.r0.T = top + (f.WindowState == FormWindowState.Maximized ? p.r0.L - left : 0);
+                // büyütülmüş pencere ekranın dışına taşar: üstten de yan kenar kadar içeri al (WindowState burada henüz eski durumu söyler)
+                p.r0.T = top + (IsZoomed(m.HWnd) ? p.r0.L - left : 0);
                 Marshal.StructureToPtr(p, m.LParam, false);
                 m.Result = IntPtr.Zero;
                 return true;
