@@ -17,7 +17,7 @@ Güvenlik sorunları için lütfen herkese açık bir konu (issue) **açma**. Gi
 
 | | |
 |---|---|
-| Administrator rights · Yönetici izni | Never for Broken Hub itself. Setups of tools that need it (Disk Resizer, Space Finder) trigger Windows' UAC prompt. · Broken Hub kendisi hiç istemez. İzin isteyen araçların kurulumunda Windows UAC sorar. |
+| Administrator rights · Yönetici izni | Never for Broken Hub itself. Setups of tools that need it (Disk Resizer, Space Finder, Microphone) trigger Windows' UAC prompt. · Broken Hub kendisi hiç istemez. İzin isteyen araçların kurulumunda Windows UAC sorar. |
 | Network · Ağ | GitHub API (`api.github.com/repos/HErkanuzun/<tool>/releases`) when opened and on Refresh; release downloads from `github.com` when you press Install/Update. No telemetry. · Açılışta ve Yenile'de GitHub API'si; Kur/Güncelle'ye basınca GitHub'dan indirme. Veri toplamaz. |
 | Downloads · İndirmeler | Saved to `%Temp%\BrokenHub`, checked against the release's `SHA256SUMS.txt` (mismatch → deleted, nothing installed), run with `/SILENT`, deleted afterwards. · `%Temp%\BrokenHub`'a iner, SHA-256 ile doğrulanır, sessiz kurulur, sonra silinir. |
 | Uninstalling tools · Araç kaldırma | Runs the tool's registered uninstaller. · Aracın kayıtlı kaldırma aracını çalıştırır. |

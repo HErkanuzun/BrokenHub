@@ -63,7 +63,7 @@ namespace BrokenHub
             l.Add(Make("disk", "Broken Disk Resizer", "BrokenDiskResizer", "{C500871B-7DB3-47EF-9E79-5F8E29895BEC}", true,
                 "Hard diskin bozuk sektörlerini bulur, çevresine pay bırakır ve diski sadece sağlam kısımlarda bölümler.",
                 "Finds a hard disk's bad sectors, leaves a margin around them and partitions only the healthy parts."));
-            l.Add(Make("space", "Broken Space Finder", "BrokenSpaceFinder", "{9F55E652-A631-470B-8E88-F40B25CCECA9}", false,
+            l.Add(Make("space", "Broken Space Finder", "BrokenSpaceFinder", "{9F55E652-A631-470B-8E88-F40B25CCECA9}", true,
                 "Diski neyin doldurduğunu bulur: büyük klasörler, şişen önbellekler, unutulan veriler. Sonra güvenle temizler.",
                 "Finds what's filling your disk: big folders, bloated caches, forgotten data. Then cleans it up safely."));
             l.Add(Make("mic", "Broken Microphone", "BrokenMicrophone", "{D6B999DB-A641-4367-B9DC-C99509B6AC90}", true,
