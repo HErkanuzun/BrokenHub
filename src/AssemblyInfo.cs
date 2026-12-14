@@ -8,9 +8,9 @@ using System.Runtime.InteropServices;
 [assembly: AssemblyCompany("HErkanuzun")]
 [assembly: AssemblyProduct("Broken Hub")]
 [assembly: AssemblyCopyright("Copyright (c) 2026 HErkanuzun. MIT License.")]
-[assembly: AssemblyVersion("1.3.0.0")]
-[assembly: AssemblyFileVersion("1.3.0.0")]
-[assembly: AssemblyInformationalVersion("1.3")]
+[assembly: AssemblyVersion("1.4.0.0")]
+[assembly: AssemblyFileVersion("1.4.0.0")]
+[assembly: AssemblyInformationalVersion("1.4")]
 [assembly: NeutralResourcesLanguage("en")]
 [assembly: ComVisible(false)]
 
@@ -19,7 +19,7 @@ namespace BrokenHub
     static class AppInfo
     {
         public const string Name = "Broken Hub";
-        public const string Version = "1.3";
+        public const string Version = "1.4";
         public const string Repo = "https://github.com/HErkanuzun/BrokenHub";
     }
 }

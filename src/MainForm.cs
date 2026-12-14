@@ -11,7 +11,12 @@ namespace BrokenHub
     {
         readonly TitleBar titleBar = new TitleBar();
         readonly AppHeader header = new AppHeader();
-        protected override void WndProc(ref Message m) { if (!Frame.Handle(this, ref m, titleBar.Height + header.Height)) base.WndProc(ref m); }
+        protected override void WndProc(ref Message m)
+        {
+            // Sürücü takıldı / çıkarıldı: Windows bunu yalnızca en dıştaki pencereye söyler, içerideki araçlara Hub iletir
+            if (m.Msg == 0x219) foreach (var p in pages) p.Activated();
+            if (!Frame.Handle(this, ref m, titleBar.Height + header.Height)) base.WndProc(ref m);
+        }
         protected override void SetBoundsCore(int x, int y, int w, int h, BoundsSpecified s) { base.SetBoundsCore(x, y, w, Frame.FixHeight(this, w, h), s); }
         public void PaintSurface(Graphics g, Rectangle r) { Glass.Backdrop(g, ClientSize, Point.Empty, r); }
         protected override void OnPaintBackground(PaintEventArgs e) { PaintSurface(e.Graphics, e.ClipRectangle); }
@@ -24,6 +29,10 @@ namespace BrokenHub
 
         readonly List<Tool> tools = Catalog.All();
         readonly Tool self = Catalog.Self();
+        readonly SideBar side = new SideBar();
+        readonly List<Page> pages = new List<Page>();      // Hub'ın içinde açık araçlar
+        Page current;                                      // null: ana sayfa
+        Tool pending;                                      // sürüm bilgisi gelince açılacak
         readonly List<ToolCard> cards = new List<ToolCard>();
         volatile bool refreshing;
         DateTime lastRefresh = DateTime.MinValue;
@@ -56,6 +65,11 @@ namespace BrokenHub
             BrokenUi.GlassScroll.Under = Glass.PaintUnder;
             header.Dock = DockStyle.Top;
             Controls.Add(header);
+            side.Dock = DockStyle.Left;
+            side.Width = SideBar.Wide;
+            side.Picked += delegate (Tool t) { if (t == null) ShowPage(null); else OpenTool(t); };
+            side.Menu += SideMenu;
+            Controls.Add(side);
             titleBar.ShowTitle = false;
             titleBar.Dock = DockStyle.Top;
             Controls.Add(titleBar);
@@ -75,7 +89,7 @@ namespace BrokenHub
         protected override void OnShown(EventArgs e)
         {
             base.OnShown(e);
-            RefreshAll();
+            RefreshAll(false);
         }
 
         // Başka bir araçtan dönünce (ör. kaldırma sonrası) kurulu sürümler tazelenir; GitHub'a en fazla 5 dakikada bir sorulur
@@ -88,6 +102,7 @@ namespace BrokenHub
                 foreach (var t in tools) Catalog.ReadInstalled(t);
                 UpdateUi();
             }
+            if (current != null) current.Activated();
         }
 
         bool AnyBusy
@@ -103,6 +118,13 @@ namespace BrokenHub
                 ConfirmDialog.Info(this, L.T("Kurulum sürüyor", "Setup in progress"), L.T("Kurulum bitince kapatabilirsin.", "You can close the app when the setup finishes."));
                 return;
             }
+            // İçerideki araçlar da düzgünce kapansın; süren işi olan sorar, vazgeçilirse Hub açık kalır
+            foreach (var p in pages.ToArray())
+            {
+                if (!ExitRequested) ShowPage(p);
+                if (!p.Form.IsDisposed) p.Form.Close();
+                if (!p.Form.IsDisposed) { e.Cancel = true; return; }
+            }
             ExitRequested = true;
             SavePlacement();
             base.OnFormClosing(e);
@@ -110,7 +132,7 @@ namespace BrokenHub
 
         protected override bool ProcessCmdKey(ref Message msg, Keys key)
         {
-            if (key == Keys.F5) { RefreshAll(); return true; }
+            if (key == Keys.F5 && current == null) { RefreshAll(true); return true; }
             return base.ProcessCmdKey(ref msg, key);
         }
 
@@ -118,7 +140,8 @@ namespace BrokenHub
         {
             if (AnyBusy) return;
             ExitRequested = true;
-            Close();
+            if (pages.Count == 0) { Close(); return; }
+            foreach (var p in pages.ToArray()) p.Exit();      // sonuncusu kapanınca Hub da kapanır (PageClosed)
         }
 
         public void BringToFront2()
@@ -133,8 +156,8 @@ namespace BrokenHub
         {
             var wa = Screen.FromPoint(Cursor.Position).WorkingArea;
             var frame = SizeFromClientSize(Size.Empty);
-            MinimumSize = SizeFromClientSize(new Size(P(600), P(480)));
-            ClientSize = new Size(Math.Min(P(980), wa.Width - frame.Width), Math.Min(P(720), wa.Height - frame.Height));
+            MinimumSize = SizeFromClientSize(new Size(Math.Min(P(850), wa.Width - frame.Width), Math.Min(P(660), wa.Height - frame.Height)));
+            ClientSize = new Size(Math.Min(P(1240), wa.Width - frame.Width), Math.Min(P(820), wa.Height - frame.Height));
             try
             {
                 var p = cfg.Window.Split(',');
@@ -196,7 +219,7 @@ namespace BrokenHub
             page.Controls.Add(lblTitle);
 
             lblSub = new Label();
-            lblSub.Text = L.T("Broken araçlarını tek yerden kur, güncelle, aç.", "Install, update and open the Broken tools from one place.");
+            lblSub.Text = L.T("Bütün Broken araçları tek pencerede.", "All the Broken tools in one window.");
             lblSub.ForeColor = Theme.Sub;
             lblSub.AutoSize = true;
             page.Controls.Add(lblSub);
@@ -211,13 +234,14 @@ namespace BrokenHub
                 cfg.Lang = L.Codes[i];
                 cfg.Save();
                 L.Set(cfg.Lang);
+                foreach (var p in pages) p.SetLang(L.Lang);
                 BeginInvoke((MethodInvoker)RebuildUi);
             };
             btnAbout = Btn(L.T("Hakkında", "About"), BtnKind.Ghost, delegate { using (var a = new AboutDialog()) a.ShowDialog(this); });
 
             info = Add(new StatusBox());
 
-            btnRefresh = Btn(L.T("Yenile", "Refresh"), BtnKind.Secondary, delegate { RefreshAll(); });
+            btnRefresh = Btn(L.T("Yenile", "Refresh"), BtnKind.Secondary, delegate { RefreshAll(true); });
             btnUpdateAll = Btn(L.T("Hepsini güncelle", "Update all"), BtnKind.Primary, delegate { UpdateAll(); });
             btnUpdateAll.Visible = false;
             tglPreviews = Add(new Toggle(L.T("Önizleme sürümleri", "Preview versions")));
@@ -226,7 +250,7 @@ namespace BrokenHub
             {
                 cfg.Previews = on;
                 cfg.Save();
-                RefreshAll();
+                RefreshAll(false);
             };
 
             secTools = new Label();
@@ -245,7 +269,7 @@ namespace BrokenHub
                 var c = Add(new ToolCard(t, Font));
                 var tt = t;
                 c.Main.Click += delegate { MainAction(tt); };
-                c.Open.Click += delegate { Open(tt); };
+                c.Open.Click += delegate { OpenTool(tt); };
                 c.Remove.Click += delegate { Remove(tt); };
                 c.Web.Click += delegate { Browse(tt.PageUrl != null && tt.HasUpdate ? tt.PageUrl : tt.Repo); };
                 cards.Add(c);
@@ -258,6 +282,15 @@ namespace BrokenHub
             lblFoot.BackColor = Color.Transparent;
             lblFoot.Font = new Font(Font.FontFamily, 8.5f);
             page.Controls.Add(lblFoot);
+
+            if (side.Items.Count == 0)
+            {
+                side.Items.Add(new SideBar.Item { Logo = Theme.Logo() });
+                foreach (var t in tools) side.Items.Add(new SideBar.Item { Tool = t, Logo = ToolCard.LoadLogo(t) });
+            }
+            foreach (var i in side.Items) i.Text = i.Tool == null ? L.T("Ana sayfa", "Home") : i.Tool.ShortName;
+            side.Font = Font;
+            side.Text = side.AccessibleName = L.T("Menü", "Menu");
 
             UpdateUi();
             ResumeLayout();
@@ -339,11 +372,13 @@ namespace BrokenHub
         void UpdateUi()
         {
             int installed = 0, updates = 0, errors = 0;
+            bool stale = false;
             foreach (var t in tools)
             {
                 if (t.Installed != null) installed++;
                 if (t.HasUpdate) updates++;
                 if (t.FetchError != null) errors++;
+                stale |= t.Stale;
             }
             string s;
             if (refreshing) { s = L.T("GitHub'daki son sürümlere bakılıyor…", "Checking the latest versions on GitHub…"); info.Kind = StatusKind.Active; }
@@ -353,6 +388,7 @@ namespace BrokenHub
                 if (updates > 0) s += string.Format(L.T(" · {0} güncelleme var", " · {0} update(s) available"), updates);
                 else if (installed > 0 && errors == 0) s += L.T(" · hepsi güncel", " · all up to date");
                 if (errors > 0) s += L.T("\nBazı araçların son sürümüne bakılamadı; internet bağlantını kontrol edip Yenile'ye bas.", "\nCouldn't check some tools' latest version; check your connection and press Refresh.");
+                else if (stale) s += L.T("\nGitHub'a şu an ulaşılamıyor; son bilinen sürümler gösteriliyor.", "\nCan't reach GitHub right now; showing the last known versions.");
                 info.Kind = updates > 0 || errors > 0 ? StatusKind.Warn : StatusKind.Idle;
             }
             foreach (var t in tools) if (t.Busy) { s = t.Name + ": " + t.BusyText; info.Kind = StatusKind.Active; }
@@ -368,6 +404,7 @@ namespace BrokenHub
             btnUpdateAll.Text = string.Format(L.T("Hepsini güncelle ({0})", "Update all ({0})"), updates);
             btnUpdateAll.Enabled = !AnyBusy && !refreshing;
             foreach (var c in cards) { c.Lock = refreshing || AnyBusy || self.Busy; c.Sync(); }
+            side.Invalidate();
         }
 
         void OnTick()
@@ -385,7 +422,8 @@ namespace BrokenHub
         }
 
         // ------------------------------------------------------------------ İşler
-        void RefreshAll()
+        // force: "Yenile"ye basıldı, GitHub'a kesin sorulur
+        void RefreshAll(bool force)
         {
             if (refreshing || AnyBusy || self.Busy) return;
             refreshing = true;
@@ -399,9 +437,17 @@ namespace BrokenHub
                 Parallel.ForEach(all, t =>
                 {
                     Catalog.ReadInstalled(t);
-                    Catalog.FetchLatest(t, previews);
+                    Catalog.FetchLatest(t, previews, force);
                 });
-                Ui(delegate { refreshing = false; lastRefresh = DateTime.Now; UpdateUi(); });
+                Ui(delegate
+                {
+                    refreshing = false;
+                    lastRefresh = DateTime.Now;
+                    UpdateUi();
+                    var t = pending;
+                    pending = null;
+                    if (t != null) OpenTool(t);
+                });
             });
             t0.IsBackground = true;
             t0.Start();
@@ -416,7 +462,120 @@ namespace BrokenHub
         {
             if (t.IsHub) UpdateSelf();
             else if (t.Installed == null || t.HasUpdate) Install(t, null);
-            else Open(t);
+            else OpenTool(t);
+        }
+
+        // ------------------------------------------------------------------ Araçları açma
+        // Hub'ın içinde çalışabilen araç burada, diğerleri kendi penceresinde açılır. Kurulu değilse önce kurulur.
+        void OpenTool(Tool t)
+        {
+            var p = pages.Find(delegate (Page q) { return q.Tool == t; });
+            if (p != null) { ShowPage(p); return; }
+            if (t.Busy) { ShowPage(null); return; }
+            Catalog.ReadInstalled(t);
+            if (t.ExePath == null)
+            {
+                if (refreshing) { pending = t; ShowPage(null); return; }
+                if (t.SetupUrl == null || AnyBusy || self.Busy) { ShowPage(null); return; }      // nedeni kartta yazar
+                if (!ConfirmDialog.Ask(this, t.Name, t.Desc + L.T("\n\nBu araç henüz kurulu değil. Hub onu indirip kurar, sonra açar.", "\n\nThis tool isn't installed yet. The Hub downloads and installs it, then opens it.") +
+                        (t.NeedsAdmin ? L.T(" Kurulum sırasında Windows yönetici izni ister.", " Windows asks for administrator rights during setup.") : ""), null, L.T("Kur ve aç", "Install and open"), false)) return;
+                ShowPage(null);
+                Install(t, delegate { if (t.ExePath != null && !t.LastFailed) OpenTool(t); });
+                return;
+            }
+            if (t.Inside)
+            {
+                try
+                {
+                    bool old;
+                    p = Page.Open(t, delegate (Tool x) { var q = pages.Find(delegate (Page z) { return z.Tool == x; }); if (q != null) { BringToFront2(); ShowPage(q); } }, out old);
+                    if (p != null) { AddPage(p); return; }
+                    if (!old) { UpdateUi(); return; }      // zaten kendi penceresinde açık, o öne geldi
+                }
+                catch (Exception ex)
+                {
+                    t.LastMessage = L.T("Hub'ın içinde açılamadı, kendi penceresinde açıldı: ", "Couldn't open inside the Hub, opened in its own window: ") + ex.Message;
+                    t.LastFailed = true;
+                }
+            }
+            Open(t);
+        }
+
+        void AddPage(Page p)
+        {
+            pages.Add(p);
+            p.Tool.Hosted = true;
+            p.Tool.LastMessage = "";
+            p.Form.Visible = false;
+            Controls.Add(p.Form);
+            Controls.SetChildIndex(p.Form, 0);
+            p.Form.Disposed += delegate { PageClosed(p); };
+            ShowPage(p);
+        }
+
+        void PageClosed(Page p)
+        {
+            pages.Remove(p);
+            p.Tool.Hosted = false;
+            if (IsDisposed || Disposing) return;
+            if (current == p) ShowPage(null);
+            UpdateUi();
+            if (ExitRequested && pages.Count == 0) Ui(Close);
+        }
+
+        void ShowPage(Page p)
+        {
+            current = p;
+            SuspendLayout();
+            header.Visible = page.Visible = p == null;
+            foreach (var q in pages) if (q != p) q.Form.Visible = false;
+            if (p != null) p.Form.Visible = true;
+            ResumeLayout();
+            side.Selected = p == null ? null : p.Tool;
+            UpdateUi();
+            Text = p == null ? AppInfo.Name + " " + AppInfo.Version : p.Tool.Name + " – " + AppInfo.Name;
+            if (p == null) { DoLayout(); page.Focus(); return; }
+            p.Form.Focus();
+            p.Activated();
+        }
+
+        void SideMenu(Tool t, Point at)
+        {
+            var p = pages.Find(delegate (Page q) { return q.Tool == t; });
+            var m = new ContextMenuStrip();
+            m.Renderer = new ToolStripProfessionalRenderer(new DarkMenuColors()) { RoundedEdges = false };
+            m.Font = Font;
+            m.ShowImageMargin = false;
+            MenuItem(m, t.ExePath != null ? L.T("Aç", "Open") : L.T("Kur ve aç", "Install and open"), t.ExePath != null || t.SetupUrl != null, delegate { OpenTool(t); });
+            if (t.Inside && t.ExePath != null) MenuItem(m, L.T("Ayrı pencerede aç", "Open in its own window"), !t.Busy, delegate
+            {
+                if (p == null) { Open(t); return; }
+                p.Form.Disposed += delegate { Ui(delegate { Open(t); }); };
+                p.Form.Close();
+            });
+            if (p != null) MenuItem(m, L.T("Kapat", "Close"), true, delegate { p.Form.Close(); });
+            m.Items.Add(new ToolStripSeparator());
+            MenuItem(m, L.T("GitHub sayfası", "GitHub page"), true, delegate { Browse(t.Repo); });
+            m.Closed += delegate { Ui(m.Dispose); };
+            m.Show(side, at);
+        }
+
+        static void MenuItem(ContextMenuStrip m, string text, bool on, MethodInvoker click)
+        {
+            var i = new ToolStripMenuItem(text);
+            i.ForeColor = on ? Theme.Text : Theme.Sub;
+            i.Enabled = on;
+            i.Padding = new Padding(0, P(3), 0, P(3));
+            i.Click += delegate { click(); };
+            m.Items.Add(i);
+        }
+
+        protected override void OnResizeEnd(EventArgs e) { base.OnResizeEnd(e); if (current != null) current.Form.Invalidate(true); }
+        protected override void OnClientSizeChanged(EventArgs e)
+        {
+            int w = ClientSize.Width < P(980) ? SideBar.Slim : SideBar.Wide;
+            if (ClientSize.Width > 0 && side.Width != w) side.Width = w;
+            base.OnClientSizeChanged(e);
         }
 
         bool ShowSelf { get { return self.HasUpdate || self.Busy; } }
@@ -462,7 +621,8 @@ namespace BrokenHub
         void Install(Tool t, Action done)
         {
             if (t.Busy || t.SetupUrl == null) { if (done != null) done(); return; }
-            if (t.Running && t.HasUpdate)
+            bool reopen = t.Hosted;      // Hub'ın içinde açıkken güncellenirse kurulumdan sonra yeniden açılır
+            if ((t.Running || t.Hosted) && t.HasUpdate)
             {
                 if (!ConfirmDialog.Ask(this, t.Name, L.T("Araç şu an açık. Güncelleme onu kapatıp yeni sürümü kuracak. Devam edilsin mi?", "The tool is running. Updating will close it and install the new version. Continue?"),
                     null, L.T("Güncelle", "Update"), false)) { if (done != null) done(); return; }
@@ -520,6 +680,7 @@ namespace BrokenHub
                     WinShell.Progress(Handle, 0, failed ? WinShell.Error : WinShell.NoProgress);
                     if (failed) WinShell.Flash(Handle);
                     UpdateUi();
+                    if (reopen && !failed && !t.Hosted) OpenTool(t);
                     if (done != null) done();
                 });
             });
@@ -601,16 +762,21 @@ namespace BrokenHub
             bold = new Font(f.FontFamily, 12f, FontStyle.Bold);
             small = new Font(f.FontFamily, 8.5f);
             btnBold = new Font(f, FontStyle.Bold);
-            try
-            {
-                using (var s = typeof(ToolCard).Assembly.GetManifestResourceStream("BrokenHub.tool-" + t.Key + ".png"))
-                    if (s != null) logo = new Bitmap(s);
-            }
-            catch { }
+            logo = LoadLogo(t);
             Main = Child(new FlatButton("", BtnKind.Primary));
             Open = Child(new FlatButton(L.T("Aç", "Open"), BtnKind.Secondary));
             Remove = Child(new FlatButton(L.T("Kaldır", "Uninstall"), BtnKind.DangerGhost));
             Web = Child(new FlatButton("GitHub", BtnKind.Ghost));
+        }
+
+        public static Image LoadLogo(Tool t)
+        {
+            try
+            {
+                using (var s = typeof(ToolCard).Assembly.GetManifestResourceStream("BrokenHub.tool-" + t.Key + ".png"))
+                    return s == null ? null : new Bitmap(s);
+            }
+            catch { return null; }
         }
 
         FlatButton Child(FlatButton b)
@@ -722,10 +888,11 @@ namespace BrokenHub
                 st = L.T("Kurulu ", "Installed ") + t.Installed + (t.Latest != null ? L.T(" · güncel", " · up to date") : "");
                 sc = Theme.Ok;
             }
-            if (!t.Busy && t.Running) st += L.T(" · açık", " · running");
+            if (!t.Busy && (t.Running || t.Hosted)) st += L.T(" · açık", " · running");
             if (!t.Busy && t.OnlyPre) st += L.T(" · daha betada; görmek için Önizleme sürümleri'ni aç", " · still in beta; turn on Preview versions to see it");
             if (!t.Busy && t.FetchError != null) st += " · " + t.FetchError;
-            if (!t.Busy && t.NeedsAdmin) st += L.T(" · yönetici izni ister", " · needs administrator rights");
+            if (!t.Busy && !t.IsHub && t.Installed != null) st += t.Inside ? L.T(" · burada açılır", " · opens here") : L.T(" · kendi penceresinde açılır", " · opens in its own window");
+            if (!t.Busy && t.NeedsAdmin && (t.Installed == null || t.HasUpdate)) st += L.T(" · kurulurken yönetici izni ister", " · setup needs administrator rights");
             float d = P(8), cy = y + Font.Height / 2f;
             using (var b = new SolidBrush(sc)) g.FillEllipse(b, tx, cy - d / 2, d, d);
             Theme.Draw(g, st, Font, new RectangleF(tx + P(16), y, textW - P(16), Font.Height + P(4)), Theme.Mix(sc, Theme.Text, 0.35f), StringAlignment.Near, StringAlignment.Near, false);

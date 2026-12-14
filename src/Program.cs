@@ -35,6 +35,12 @@ namespace BrokenHub
             Application.SetCompatibleTextRenderingDefault(false);
             var cfg = Settings.Load();
             if (cfg.Lang != "") L.Set(cfg.Lang);
+            // İçeride açılan bir araçtaki hata Hub'ı kapatmasın
+            Application.ThreadException += delegate (object s, ThreadExceptionEventArgs e)
+            {
+                ConfirmDialog.Info(Form.ActiveForm, L.T("Beklenmeyen hata", "Unexpected error"),
+                    e.Exception.Message + L.T("\n\nÇalışmaya devam edebilirsin. Sorun sürerse aracı sol menüde sağ tıklayıp kapat ve yeniden aç.", "\n\nYou can keep working. If it keeps happening, right-click the tool in the menu, close it and open it again."));
+            };
 
             // "Yönetici olarak yeniden aç" ile başlatılan kopya, eskisinin kapanmasını bekler
             bool elevated = Array.IndexOf(args, "--elevated") >= 0;

@@ -249,8 +249,8 @@ namespace BrokenHub
         public AboutDialog() : base(500)
         {
             Header(AppInfo.Name, L.T("Sürüm ", "Version ") + AppInfo.Version);
-            AddLabel(L.T("Broken ailesinin bütün araçlarını tek yerden kurar, günceller, açar ve kaldırır. Kurulum paketleri GitHub sürümlerinden indirilir ve SHA-256 özetleriyle doğrulanır.",
-                         "Installs, updates, opens and removes every Broken tool from one place. Setups are downloaded from the GitHub releases and checked against their SHA-256 sums."), Font, Theme.Text, Pad, W - Pad * 2);
+            AddLabel(L.T("Bütün Broken araçları tek pencerede: kurar, günceller, açar ve kaldırır. Kurulum paketleri GitHub sürümlerinden indirilir ve SHA-256 özetleriyle doğrulanır.",
+                         "All the Broken tools in one window: installs, updates, opens and removes them. Setups are downloaded from the GitHub releases and checked against their SHA-256 sums."), Font, Theme.Text, Pad, W - Pad * 2);
             Y += Theme.P(12);
             AddLabel("Copyright © 2026 HErkanuzun · MIT License", Font, Theme.Sub, Pad, W - Pad * 2);
             Y += Theme.P(4);

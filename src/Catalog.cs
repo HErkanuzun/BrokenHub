@@ -16,6 +16,8 @@ namespace BrokenHub
     {
         public string Key, Name, Repo, Exe, AppId, DescTr, DescEn;
         public bool NeedsAdmin, IsHub;
+        public bool Inside;               // Hub'ın içinde açılır; değilse kendi penceresinde (yönetici izni ya da arka planda çalışma ister)
+        public bool Hosted;               // şu an Hub'ın içinde açık
         public bool Portable;             // sadece Hub: kurulu değil, klasöründen çalışıyor
 
         // Bu bilgisayarda
@@ -26,6 +28,7 @@ namespace BrokenHub
         // GitHub'da
         public string Latest, SetupUrl, SetupName, SumsUrl, PageUrl;
         public bool LatestPre, Fetched, OnlyPre;
+        public bool Stale;                // GitHub'a ulaşılamadı, son bilinen sürüm gösteriliyor
         public string FetchError;
 
         // İş sürerken
@@ -36,6 +39,7 @@ namespace BrokenHub
         public bool LastFailed;
 
         public string Desc { get { return L.T(DescTr, DescEn); } }
+        public string ShortName { get { return Name.StartsWith("Broken ") ? Name.Substring(7) : Name; } }
         public string RepoName { get { return Repo.Substring(Repo.LastIndexOf('/') + 1); } }
         public bool HasUpdate { get { return Installed != null && Latest != null && Catalog.IsNewer(Latest, Installed); } }
 
@@ -72,6 +76,7 @@ namespace BrokenHub
             l.Add(Make("opener", "Broken Opener", "BrokenOpener", "{31D8485C-7BE4-4E87-AC55-E305056BF9F8}", false,
                 "İndirip açamadığın dosyaları açar: ISO, BIN, MDF ve NRG'yi sanal sürücüye takar, RAR ve 7z'yi çıkarır, içindeki kurulumu bulur.",
                 "Opens the downloads Windows can't: mounts ISO, BIN, MDF and NRG as a virtual drive, extracts RAR and 7z, and finds the setup inside."));
+            foreach (var t in l) t.Inside = t.Key == "space" || t.Key == "opener";
             return l;
         }
 
@@ -156,19 +161,43 @@ namespace BrokenHub
             }
         }
 
-        // Son sürümü bulur. previews=false ise önizleme (pre-release) sürümleri atlanır.
-        public static void FetchLatest(Tool t, bool previews)
+        // GitHub saatte 60 istekten fazlasını reddeder; yanıtlar saklanır, yarım saat içinde yeniden sorulmaz ("Yenile" hep sorar).
+        // Ulaşılamazsa son bilinen yanıt kullanılır: internet yokken de araçlar listede doğru görünür.
+        static string ReleasesPath(Tool t) { return Path.Combine(Settings.Folder, "releases", t.RepoName + ".json"); }
+
+        static string Releases(Tool t, bool force)
         {
-            t.Fetched = false; t.OnlyPre = false; t.FetchError = null; t.Latest = null; t.SetupUrl = null; t.SumsUrl = null;
+            t.Stale = false;
+            string f = ReleasesPath(t);
+            double age = File.Exists(f) ? (DateTime.UtcNow - File.GetLastWriteTimeUtc(f)).TotalMinutes : -1;
+            if (!force && age >= 0 && age < 30) return File.ReadAllText(f, Encoding.UTF8);
             try
             {
-                string api = t.Repo.Replace("https://github.com/", "https://api.github.com/repos/") + "/releases?per_page=15";
                 string json;
                 using (var w = Web())
                 {
                     w.Headers[HttpRequestHeader.Accept] = "application/vnd.github+json";
-                    json = w.DownloadString(api);
+                    json = w.DownloadString(t.Repo.Replace("https://github.com/", "https://api.github.com/repos/") + "/releases?per_page=15");
                 }
+                try { Directory.CreateDirectory(Path.GetDirectoryName(f)); File.WriteAllText(f, json, Encoding.UTF8); } catch { }
+                return json;
+            }
+            catch (WebException ex)
+            {
+                var hr = ex.Response as HttpWebResponse;
+                if (age < 0 || hr != null && (int)hr.StatusCode == 404) throw;
+                t.Stale = true;
+                return File.ReadAllText(f, Encoding.UTF8);
+            }
+        }
+
+        // Son sürümü bulur. previews=false ise önizleme (pre-release) sürümleri atlanır.
+        public static void FetchLatest(Tool t, bool previews, bool force)
+        {
+            t.Fetched = false; t.OnlyPre = false; t.FetchError = null; t.Latest = null; t.SetupUrl = null; t.SumsUrl = null;
+            try
+            {
+                string json = Releases(t, force);
                 var js = new JavaScriptSerializer();
                 js.MaxJsonLength = 16 << 20;
                 var list = js.DeserializeObject(json) as object[];
@@ -206,7 +235,11 @@ namespace BrokenHub
                 else if (hr != null && (int)hr.StatusCode == 404) t.FetchError = L.T("GitHub'da bulunamadı", "Not found on GitHub");
                 else t.FetchError = L.T("GitHub'a bağlanılamadı", "Couldn't reach GitHub");
             }
-            catch (Exception) { t.FetchError = L.T("GitHub yanıtı okunamadı", "Couldn't read GitHub's answer"); }
+            catch (Exception)
+            {
+                t.FetchError = L.T("GitHub yanıtı okunamadı", "Couldn't read GitHub's answer");
+                try { File.Delete(ReleasesPath(t)); } catch { }
+            }
         }
 
         static Dictionary<string, object> FindAsset(Dictionary<string, object> release, string suffix)
@@ -217,7 +250,9 @@ namespace BrokenHub
             {
                 var d = a as Dictionary<string, object>;
                 string n = d != null ? d["name"] as string : null;
-                if (n != null && n.EndsWith(suffix, StringComparison.OrdinalIgnoreCase)) return d;
+                // indirme adresi yalnızca Broken depolarının sürümlerinden olabilir
+                string url = d != null ? d["browser_download_url"] as string : null;
+                if (n != null && url != null && n.IndexOfAny(Path.GetInvalidFileNameChars()) < 0 && url.StartsWith(Owner, StringComparison.OrdinalIgnoreCase) && n.EndsWith(suffix, StringComparison.OrdinalIgnoreCase)) return d;
             }
             return null;
         }

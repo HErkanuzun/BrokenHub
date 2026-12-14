@@ -2,6 +2,18 @@
 
 All notable changes to Broken Hub. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.4] - Unreleased
+
+### Added
+- **All the tools in one window**: a side menu with every tool. Broken Space Finder 1.2 and Broken Opener 0.2 open inside the Hub like pages, with the Hub's language, and keep working while you switch between them. A file double-clicked in Explorer goes to the open page.
+- Tools that must keep running without the Hub (Screen Resizer, Microphone) or need administrator rights (Disk Resizer) open in their own windows with one click. Older versions without plug-in support do too.
+- Clicking a tool that isn't installed offers to install it, then opens it: installing only the Hub is enough.
+- Right-click a tool: open in its own window, close, GitHub page.
+
+### Changed
+- GitHub's answers are kept for half an hour, so opening the Hub often no longer runs into GitHub's request limit. Refresh always asks again. When GitHub can't be reached, the last known versions are shown.
+- The window opens larger, and the side menu shrinks to icons when the window is narrow.
+
 ## [1.3] - 2026-12-14
 
 ### Added
