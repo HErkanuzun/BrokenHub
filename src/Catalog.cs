@@ -24,7 +24,7 @@ namespace BrokenHub
 
         // GitHub'da
         public string Latest, SetupUrl, SetupName, SumsUrl, PageUrl;
-        public bool LatestPre, Fetched;
+        public bool LatestPre, Fetched, OnlyPre;
         public string FetchError;
 
         // İş sürerken
@@ -139,7 +139,7 @@ namespace BrokenHub
         // Son sürümü bulur. previews=false ise önizleme (pre-release) sürümleri atlanır.
         public static void FetchLatest(Tool t, bool previews)
         {
-            t.Fetched = false; t.FetchError = null; t.Latest = null; t.SetupUrl = null; t.SumsUrl = null;
+            t.Fetched = false; t.OnlyPre = false; t.FetchError = null; t.Latest = null; t.SetupUrl = null; t.SumsUrl = null;
             try
             {
                 string api = t.Repo.Replace("https://github.com/", "https://api.github.com/repos/") + "/releases?per_page=15";
@@ -155,17 +155,19 @@ namespace BrokenHub
                 if (list == null) throw new Exception("GitHub");
                 Dictionary<string, object> best = null;
                 string bestTag = null;
+                bool skipped = false;
                 foreach (var o in list)
                 {
                     var r = o as Dictionary<string, object>;
                     if (r == null) continue;
                     if (true.Equals(r["draft"])) continue;
                     bool pre = true.Equals(r["prerelease"]);
-                    if (pre && !previews) continue;
+                    if (pre && !previews) { skipped = true; continue; }
                     string tag = r["tag_name"] as string;
                     if (tag == null || FindAsset(r, "-Setup.exe") == null) continue;
                     if (bestTag == null || IsNewer(tag, bestTag)) { best = r; bestTag = tag; }
                 }
+                if (best == null && skipped) { t.OnlyPre = true; t.Fetched = true; return; }      // hata değil: araç daha betada
                 if (best == null) { t.FetchError = L.T("GitHub'da yayımlanmış sürüm yok", "No release on GitHub yet"); return; }
                 var setup = FindAsset(best, "-Setup.exe");
                 var sums = FindAsset(best, "SHA256SUMS.txt");

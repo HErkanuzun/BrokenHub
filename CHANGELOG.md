@@ -5,7 +5,8 @@ All notable changes to Broken Hub. The format follows [Keep a Changelog](https:/
 ## [1.3] - Unreleased
 
 ### Added
-- Broken Opener: opens ISO, BIN, MDF, NRG, RAR, 7z and other downloads, and finds the setup inside.
+- Broken Opener: opens ISO, BIN, MDF, NRG, RAR, 7z and other downloads, and finds the setup inside. It is still in beta, so it shows up with "Preview versions" turned on.
+- Tools that only have a preview release say so instead of "No release on GitHub yet".
 
 ### Fixed
 - The window got 31 pixels taller every time it was minimized or maximized and restored.

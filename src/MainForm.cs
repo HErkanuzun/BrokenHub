@@ -670,6 +670,7 @@ namespace BrokenHub
                 sc = Theme.Ok;
             }
             if (!t.Busy && t.Running) st += L.T(" · açık", " · running");
+            if (!t.Busy && t.OnlyPre) st += L.T(" · daha betada; görmek için Önizleme sürümleri'ni aç", " · still in beta; turn on Preview versions to see it");
             if (!t.Busy && t.FetchError != null) st += " · " + t.FetchError;
             if (!t.Busy && t.NeedsAdmin) st += L.T(" · yönetici izni ister", " · needs administrator rights");
             float d = P(8), cy = y + Font.Height / 2f;

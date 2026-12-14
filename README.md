@@ -19,7 +19,7 @@ Windows'ta bozuk ya da sorunlu bir şeyi bulup onunla yaşamanı sağlayan küç
 | [Broken Disk Resizer](https://github.com/HErkanuzun/BrokenDiskResizer) | Hard diskin bozuk sektörlerini bulur, sadece sağlam kısımları bölümler. |
 | [Broken Space Finder](https://github.com/HErkanuzun/BrokenSpaceFinder) | Diski neyin doldurduğunu bulur ve güvenle temizler. |
 | [Broken Microphone](https://github.com/HErkanuzun/BrokenMicrophone) | Telefonu ya da tableti bilgisayarın mikrofonu yapar. |
-| [Broken Opener](https://github.com/HErkanuzun/BrokenOpener) | Açılmayan indirmeleri açar, içindeki kurulumu bulur. |
+| [Broken Opener](https://github.com/HErkanuzun/BrokenOpener) | Açılmayan indirmeleri açar, içindeki kurulumu bulur. *(beta)* |
 | **Broken Hub** | Hepsini tek yerden kurar, günceller ve açar. |
 
 ## Kurulum
