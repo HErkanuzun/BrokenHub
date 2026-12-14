@@ -2,7 +2,7 @@
 
 All notable changes to Broken Hub. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [1.4] - Unreleased
+## [1.4] - 2026-12-14
 
 ### Added
 - **All the tools in one window**: a side menu with every tool. Broken Space Finder 1.2 and Broken Opener 0.2 open inside the Hub like pages, with the Hub's language, and keep working while you switch between them. A file double-clicked in Explorer goes to the open page.
